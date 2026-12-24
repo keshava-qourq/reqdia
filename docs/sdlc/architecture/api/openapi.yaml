@@ -2,6 +2,753 @@
 openapi: 3.1.0
 info:
   title: REQDIA
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /admin/ingest:
+    post:
+      summary: Run the dataset v0.1 loader (FHIR + claims) into the event table; returns
+        the load report.
+      description: Run the dataset v0.1 loader (FHIR + claims) into the event table;
+        returns the load report.
+      operationId: post_admin_ingest
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ run_id }'
+      responses:
+        '200':
+          description: '{ loaded, skipped, unmapped }'
+      security:
+      - bearerAuth: []
+  /auth/login:
+    post:
+      summary: Demo sign-in; verifies password hash and returns an opaque session
+        token in the body.
+      description: Demo sign-in; verifies password hash and returns an opaque session
+        token in the body.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '{ token, role, display_name }'
+  /auth/logout:
+    post:
+      summary: Revokes the current session token server-side.
+      description: Revokes the current session token server-side.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{}'
+      responses:
+        '200':
+          description: '{ ok: true }'
+      security:
+      - bearerAuth: []
+  /cases:
+    post:
+      summary: Patient selects a persona via a valid invite; creates the active case
+        for the session.
+      description: Patient selects a persona via a valid invite; creates the active
+        case for the session.
+      operationId: post_cases
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ invite_token, persona_id }'
+      responses:
+        '200':
+          description: '{ case_id, as_of_date }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/decision:
+    post:
+      summary: Clinician records agree/disagree with a free-text reason, stored with
+        the model version.
+      description: Clinician records agree/disagree with a free-text reason, stored
+        with the model version.
+      operationId: post_cases_id_decision
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ decision, reason }'
+      responses:
+        '200':
+          description: '{ decision_id }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/events/{eventId}:
+    get:
+      summary: One-click source detail for a timeline event.
+      description: One-click source detail for a timeline event.
+      operationId: get_cases_id_events_eventid
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ event, sources }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/intake:
+    post:
+      summary: Submit the bounded symptom intake; saved as a FHIR QuestionnaireResponse
+        and enqueues a scoring job.
+      description: Submit the bounded symptom intake; saved as a FHIR QuestionnaireResponse
+        and enqueues a scoring job.
+      operationId: post_cases_id_intake
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ answers }'
+      responses:
+        '200':
+          description: '{ questionnaire_response_id, job_id }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/score:
+    get:
+      summary: Current scoring status/result for a case (clinician only).
+      description: Current scoring status/result for a case (clinician only).
+      operationId: get_cases_id_score
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ status, tier, model_version, data_version }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/summary:
+    get:
+      summary: 'One-page clinician case summary: tier, cited evidence for/against,
+        leading alternative, ASAS/SPARTAN criteria, missing-e'
+      description: 'One-page clinician case summary: tier, cited evidence for/against,
+        leading alternative, ASAS/SPARTAN criteria, missing-evidence prompts, suggested
+        workup. Incomplete flags are omitted.'
+      operationId: get_cases_id_summary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ tier, flags, criteria, summary_sentences, missing, workup
+            }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/timeline:
+    get:
+      summary: Merged patient timeline with source tags (Record, Insurance claim,
+        You told us) at grade-8 language.
+      description: Merged patient timeline with source tags (Record, Insurance claim,
+        You told us) at grade-8 language.
+      operationId: get_cases_id_timeline
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ events: [{ id, time, tag, label }] }'
+      security:
+      - bearerAuth: []
+  /cases/{id}/visit-prep:
+    get:
+      summary: Plain-language visit-prep sheet with patterns and suggested questions;
+        never shows tier, score or a named disease.
+      description: Plain-language visit-prep sheet with patterns and suggested questions;
+        never shows tier, score or a named disease.
+      operationId: get_cases_id_visit_prep
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ summary, patterns, questions }'
+      security:
+      - bearerAuth: []
+  /invites:
+    post:
+      summary: Clinician creates a unique, time-limited invite link.
+      description: Clinician creates a unique, time-limited invite link.
+      operationId: post_invites
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ patient_label }'
+      responses:
+        '200':
+          description: '{ invite_id, link, expires_at }'
+      security:
+      - bearerAuth: []
+  /invites/{token}:
+    get:
+      summary: Open an invite; refused if expired, otherwise records the access with
+        a timestamp and returns persona choices.
+      description: Open an invite; refused if expired, otherwise records the access
+        with a timestamp and returns persona choices.
+      operationId: get_invites_token
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{ valid, personas: [Marcus, Priya, Hannah, Maya, Luis, Dana]
+            }'
+  /worklist:
+    get:
+      summary: Clinician's scored cases sorted by risk tier with optional tier filter;
+        each row has a one-line reason and reachable his
+      description: Clinician's scored cases sorted by risk tier with optional tier
+        filter; each row has a one-line reason and reachable history.
+      operationId: get_worklist
+      parameters: []
+      responses:
+        '200':
+          description: '{ cases: [{ case_id, tier, reason, reachable_months }] }'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        email:
+          type: string
+        password_hash:
+          type: string
+        display_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - role
+      - email
+      - password_hash
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token
+      - expires_at
+      - created_at
+    invites:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        clinician_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - clinician_id
+      - token
+      - expires_at
+      - created_at
+    invite_accesses:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invite_id:
+          type: string
+          format: uuid
+        opened_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - invite_id
+      - opened_at
+    personas:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        synthetic_patient_id:
+          type: string
+      required:
+      - id
+      - name
+      - synthetic_patient_id
+    cases:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invite_id:
+          type: string
+          format: uuid
+        persona_id:
+          type: string
+          format: uuid
+        clinician_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        as_of_date:
+          type: string
+          format: date
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - persona_id
+      - clinician_id
+      - patient_id
+      - as_of_date
+      - status
+      - created_at
+    events:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        event_time:
+          type: string
+          format: date-time
+        event_type:
+          type: string
+        code_system:
+          type: string
+        code:
+          type: string
+        normalized_concept:
+          type: string
+        unmapped:
+          type: boolean
+        value:
+          type: string
+        unit:
+          type: string
+        source_type:
+          type: string
+        source_ref:
+          type: string
+        is_axspa_dx:
+          type: boolean
+        confidence:
+          type: number
+        text:
+          type: string
+      required:
+      - id
+      - patient_id
+      - event_time
+      - event_type
+      - unmapped
+      - source_type
+      - is_axspa_dx
+    event_sources:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        source_type:
+          type: string
+        source_ref:
+          type: string
+      required:
+      - id
+      - event_id
+      - source_type
+    event_embeddings:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        sentence_text:
+          type: string
+        embedding:
+          type: string
+      required:
+      - id
+      - event_id
+      - patient_id
+      - sentence_text
+      - embedding
+    questionnaire_responses:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+        fhir_json:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - case_id
+      - patient_id
+      - fhir_json
+      - submitted_at
+    scores:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        probability:
+          type: number
+        tier:
+          type: string
+        model_version:
+          type: string
+        data_version:
+          type: string
+        reachable_history_months:
+          type: number
+        insufficient_reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - case_id
+      - tier
+      - model_version
+      - data_version
+      - created_at
+    rule_results:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        score_id:
+          type: string
+          format: uuid
+        criterion:
+          type: string
+        status:
+          type: string
+        detail:
+          type: string
+      required:
+      - id
+      - score_id
+      - criterion
+      - status
+    evidence_items:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        score_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        direction:
+          type: string
+        text:
+          type: string
+        event_id:
+          type: string
+          format: uuid
+        weight:
+          type: number
+      required:
+      - id
+      - score_id
+      - kind
+      - direction
+      - text
+    summaries:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        audience:
+          type: string
+        model_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - case_id
+      - audience
+      - model_version
+      - created_at
+    summary_sentences:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        summary_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        text:
+          type: string
+        verified:
+          type: boolean
+      required:
+      - id
+      - summary_id
+      - position
+      - text
+      - verified
+    summary_citations:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        summary_sentence_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+      required:
+      - id
+      - summary_sentence_id
+      - event_id
+    flags:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        evidence_for:
+          type: string
+        evidence_against:
+          type: string
+        leading_alternative:
+          type: string
+        missing_evidence:
+          type: string
+        model_version:
+          type: string
+        data_version:
+          type: string
+        complete:
+          type: boolean
+      required:
+      - id
+      - case_id
+      - model_version
+      - data_version
+      - complete
+    decisions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        clinician_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+        reason:
+          type: string
+        model_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - case_id
+      - clinician_id
+      - decision
+      - model_version
+      - created_at
+    jobs:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_type:
+          type: string
+        case_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        retries:
+          type: integer
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - job_type
+      - status
+      - retries
+      - created_at
+      - updated_at
+    load_reports:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+        skipped_resource_type:
+          type: string
+        record_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - run_id
+      - record_count
+      - created_at
